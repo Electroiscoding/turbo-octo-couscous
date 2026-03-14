@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>sohampal's NeTuArk Poster</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f9f9f9;
+    }
+    h1 { text-align: center; color: #333; }
+    #feed { margin-bottom: 40px; }
+    .post {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .post img {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .post-type { 
+      font-weight: bold; 
+      color: #0066cc; 
+      text-transform: uppercase; 
+      font-size: 0.9em; 
+    }
+    .timestamp { color: #777; font-size: 0.85em; }
+    form {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    textarea, input[type="file"] {
+      width: 100%;
+      margin: 10px 0;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #0066cc;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.1em;
+    }
+    button:hover { background: #0055aa; }
+    #status {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .success { background: #e6ffe6; color: #006600; }
+    .error   { background: #ffe6e6; color: #990000; }
+  </style>
+</head>
+<body>
+
+  <h1>sohampal's NeTuArk Feed & Poster</h1>
+
+  <div id="feed">
+    <p><em>Your posts will appear here right after you send them...</em></p>
+  </div>
+
+  <form id="postForm">
+    <label for="content">What's on your mind?</label><br>
+    <textarea id="content" rows="6" placeholder="Write here... (HTML ok for blog posts)" required></textarea>
+
+    <label for="image">Add photo (optional, max 5MB):</label><br>
+    <input type="file" id="image" accept="image/*">
+
+    <label>Post type:</label><br>
+    <select id="type">
+      <option value="post">Normal Post</option>
+      <option value="blog">Blog (supports HTML)</option>
+    </select>
+
+    <br><br>
+    <button type="submit">Post Now</button>
+  </form>
+
+  <div id="status"></div>
+
+  <!-- NeTuArk SDK -->
+  <script type="module">
+    import { NeTuArk } from 'https://ntabys-backend.onrender.com/sdk/index.js';
+
+    const netu = NeTuArk.instance;
+
+    // Initialize with your username (lowercase)
+    netu.init({
+      username: 'sohampal',
+      debug: true,     // still logs details to console (F12) for debugging
+      alerts: true     // lets SDK show its own alerts too
+    });
+
+    const feed   = document.getElementById('feed');
+    const form   = document.getElementById('postForm');
+    const status = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const text = document.getElementById('content').value.trim();
+      const file = document.getElementById('image').files[0];
+      const type = document.getElementById('type').value;
+
+      if (!text) {
+        alert("Please write something before posting!");
+        status.textContent = "Nothing to post";
+        status.className = 'error';
+        return;
+      }
+
+      status.textContent = "Posting to NeTuArk...";
+      status.className = '';
+
+      try {
+        const payload = { text, type };
+        if (file) payload.image = file;
+
+        const result = await netu.post(payload);
+
+        // Success!
+        let msg = "Posted successfully!";
+        if (result?.id) msg += ` (Post ID: ${result.id})`;
+        
+        alert(msg);
+        status.textContent = msg;
+        status.className = 'success';
+
+        // Show post immediately in feed
+        const postDiv = document.createElement('div');
+        postDiv.className = 'post';
+
+        let html = `<div class="post-type">${type.toUpperCase()}</div>`;
+        html += `<div>${text}</div>`;
+
+        if (file) {
+          const url = URL.createObjectURL(file);
+          html += `<img src="${url}" alt="Uploaded image">`;
+        }
+
+        html += `<div class="timestamp">Just now • via your page</div>`;
+
+        postDiv.innerHTML = html;
+        feed.insertBefore(postDiv, feed.firstChild); // newest first
+
+        form.reset();
+
+      } catch (err) {
+        // Make sure error is VERY visible
+        let errorMsg = "Failed to post!\n\n";
+
+        if (err.message) {
+          errorMsg += err.message;
+        } else {
+          errorMsg += "Unknown error - check your internet or account status";
+        }
+
+        if (err.status) {
+          errorMsg += `\n\nStatus: ${err.status}`;
+        }
+
+        alert(errorMsg);
+        
+        status.textContent = "Post failed – check the alert popup";
+        status.className = 'error';
+
+        console.error("Full error:", err); // still log for developers
+      }
+    });
+  </script>
+
+</body>
+</html>
